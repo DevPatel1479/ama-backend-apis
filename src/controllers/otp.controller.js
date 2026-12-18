@@ -1,74 +1,125 @@
-const {
-  sendOTP,
-  verifyOTP,
-  sendOTPV2,
-  verifyOTPV2,
-} = require("../services/otp.service");
+const otpService = require("../services/otp.service");
+const { signAuthToken } = require("../utils/auth.token");
 
-exports.sendOtpController = async (req, res) => {
-  try {
-    const { phone, role } = req.body;
-    if (!phone || !role)
+function createOtpControllers(service) {
+  async function sendOtpController(req, res) {
+    try {
+      const { phone, role } = req.body;
+      if (!phone || !role)
+        return res
+          .status(400)
+          .json({ success: false, message: "Phone and role are required" });
+
+      await service.sendOTP(phone, role);
       return res
-        .status(400)
-        .json({ success: false, message: "Phone and role are required" });
-
-    const otp = await sendOTP(phone, role);
-    res
-      .status(200)
-      .json({ success: true, message: "OTP sent successfully", otp }); // You can remove `otp` in production
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        .status(200)
+        .json({ success: true, message: "OTP sent successfully" });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
   }
-};
 
-exports.verifyOtpController = async (req, res) => {
-  try {
-    const { phone, role, otp } = req.body;
-    if (!phone || !role || !otp)
+  async function verifyOtpController(req, res) {
+    try {
+      const { phone, role, otp } = req.body;
+      if (!phone || !role || !otp)
+        return res.status(400).json({
+          success: false,
+          message: "Phone, role, and OTP are required",
+        });
+
+      const verified = await service.verifyOTP(phone, role, otp);
+      const token = signAuthToken({
+        phone: verified.phone,
+        docId: verified.docId,
+        role: verified.role,
+      });
+      if (!token) {
+        console.warn(
+          "AUTH_TOKEN_SECRET is not configured; verify-otp succeeded without issuing a session token."
+        );
+      }
+
+      const payload = {
+        success: true,
+        message: "OTP verified successfully",
+      };
+      if (token) {
+        payload.token = token;
+      }
+
+      return res.status(200).json(payload);
+    } catch (error) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
+  }
+
+  async function sendOtpControllerV2(req, res) {
+    try {
+      const { phone, role } = req.body;
+      if (!phone || !role)
+        return res
+          .status(400)
+          .json({ success: false, message: "Phone and role are required" });
+
+      await service.sendOTPV2(phone, role);
       return res
-        .status(400)
-        .json({ success: false, message: "Phone, role, and OTP are required" });
-
-    await verifyOTP(phone, role, otp);
-    res
-      .status(200)
-      .json({ success: true, message: "OTP verified successfully" });
-  } catch (error) {
-    res.status(400).json({ success: false, message: error.message });
+        .status(200)
+        .json({ success: true, message: "OTP sent successfully" });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
   }
-};
 
-exports.sendOtpControllerV2 = async (req, res) => {
-  try {
-    const { phone, role } = req.body;
-    if (!phone || !role)
-      return res
-        .status(400)
-        .json({ success: false, message: "Phone and role are required" });
+  async function verifyOtpControllerV2(req, res) {
+    try {
+      const { phone, role, otp } = req.body;
+      if (!phone || !role || !otp)
+        return res.status(400).json({
+          success: false,
+          message: "Phone, role, and OTP are required",
+        });
 
-    const otp = await sendOTPV2(phone, role);
-    res
-      .status(200)
-      .json({ success: true, message: "OTP sent successfully", otp }); // You can remove `otp` in production
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+      const verified = await service.verifyOTPV2(phone, role, otp);
+      const token = signAuthToken({
+        phone: verified.phone,
+        docId: verified.docId,
+        role: verified.role,
+      });
+      if (!token) {
+        console.warn(
+          "AUTH_TOKEN_SECRET is not configured; verify-otp/v2 succeeded without issuing a session token."
+        );
+      }
+
+      const payload = {
+        success: true,
+        message: "OTP verified successfully",
+      };
+      if (token) {
+        payload.token = token;
+      }
+
+      return res.status(200).json(payload);
+    } catch (error) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
   }
-};
 
-exports.verifyOtpControllerV2 = async (req, res) => {
-  try {
-    const { phone, role, otp } = req.body;
-    if (!phone || !role || !otp)
-      return res
-        .status(400)
-        .json({ success: false, message: "Phone, role, and OTP are required" });
+  return {
+    sendOtpController,
+    verifyOtpController,
+    sendOtpControllerV2,
+    verifyOtpControllerV2,
+  };
+}
 
-    await verifyOTPV2(phone, role, otp);
-    res
-      .status(200)
-      .json({ success: true, message: "OTP verified successfully" });
-  } catch (error) {
-    res.status(400).json({ success: false, message: error.message });
-  }
+const defaultControllers = createOtpControllers(otpService);
+
+module.exports = {
+  createOtpControllers,
+  sendOtpController: defaultControllers.sendOtpController,
+  verifyOtpController: defaultControllers.verifyOtpController,
+  sendOtpControllerV2: defaultControllers.sendOtpControllerV2,
+  verifyOtpControllerV2: defaultControllers.verifyOtpControllerV2,
 };

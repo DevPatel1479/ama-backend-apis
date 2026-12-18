@@ -4,6 +4,7 @@ const { db } = require("../config/firebase");
 
 const COLLECTION_NAME = "scheduled_notifications";
 const BATCH_SIZE = 20;
+const REQUEST_TIMEOUT_MS = 30000;
 
 exports.runScheduledNotifications = async (req, res) => {
   try {
@@ -42,12 +43,14 @@ exports.runScheduledNotifications = async (req, res) => {
         await axios.post(
           `${process.env.BASE_API_URL}/notifications/send-topic-notification`,
           {
+            scheduled_id: doc.id,
             user_id: data.user_id,
             topic: data.topic,
             n_title: data.n_title,
             n_body: data.n_body,
             send_weekly: data.send_weekly,
           },
+          { timeout: REQUEST_TIMEOUT_MS },
         );
 
         return {

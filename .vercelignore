@@ -1,0 +1,14 @@
+# Local environment & secret files (NEVER deploy to Vercel)
+.env
+.env.local
+.env.*.local
+*ServiceAccount*.json
+
+# Development, IDE & test files
+.git/
+.vscode/
+test/
+coverage/
+*.log
+.DS_Store
+README.md

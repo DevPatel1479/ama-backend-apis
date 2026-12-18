@@ -157,51 +157,72 @@ const getUserQuestions = async (req, res) => {
 };
 
 // POST: Add or update an answer to a question
-const addAnswer = async (req, res) => {
-  try {
-    const { questionId } = req.params;
-    const { content, answeredBy, role, questionOwnerPhone } = req.body;
+const createAddAnswerHandler =
+  ({ getDb, notify }) =>
+  async (req, res) => {
+    try {
+      const { questionId } = req.params;
+      const { content, answeredBy, role, questionOwnerPhone } = req.body;
 
-    if (!questionId || !content || !answeredBy || !role) {
-      return res.status(400).json({ error: "Missing required fields" });
+      if (!questionId || !content || !answeredBy || !role) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      const firestore = getDb();
+      const questionRef = firestore.collection("questions").doc(questionId);
+      const questionSnapshot = await questionRef.get();
+
+      if (!questionSnapshot.exists) {
+        return res.status(404).json({ error: "Question not found" });
+      }
+
+      const questionData = questionSnapshot.data() || {};
+      const phone = String(
+        questionOwnerPhone || questionData.phone || ""
+      ).trim();
+      const userRole = String(questionData.userRole || "user").trim() || "user";
+
+      const unixTimestamp = Date.now(); // Universal Unix timestamp
+
+      const answerData = {
+        content,
+        answered_by: answeredBy,
+        role,
+        timestamp: unixTimestamp,
+      };
+
+      await questionRef.update({ answer: answerData });
+
+      if (phone) {
+        try {
+          await notify({
+            phone,
+            answered_by: answeredBy,
+            answer_content: content,
+            user_role: userRole,
+            questionId: questionId,
+          });
+        } catch (notifyErr) {
+          console.warn(
+            "Non-blocking answer notification error:",
+            notifyErr?.message || notifyErr
+          );
+        }
+      }
+
+      return res
+        .status(200)
+        .json({ message: "Answer added successfully", answer: answerData });
+    } catch (error) {
+      console.error("Error adding answer:", error);
+      return res.status(500).json({ error: "Internal Server Error" });
     }
+  };
 
-    const questionRef = db.collection("questions").doc(questionId);
-    const questionSnapshot = await questionRef.get();
-    const questionData = questionSnapshot.data();
-    const phone = questionOwnerPhone;
-    const userRole = questionData.userRole;
-
-    if (!questionSnapshot.exists) {
-      return res.status(404).json({ error: "Question not found" });
-    }
-
-    const unixTimestamp = Date.now(); // Universal Unix timestamp
-
-    const answerData = {
-      content,
-      answered_by: answeredBy,
-      role,
-      timestamp: unixTimestamp,
-    };
-
-    await questionRef.update({ answer: answerData });
-
-    await sendAnswerNotificationBackground({
-      phone,
-      answered_by: answeredBy,
-      answer_content: content,
-      user_role: userRole,
-      questionId: questionId,
-    });
-    res
-      .status(200)
-      .json({ message: "Answer added successfully", answer: answerData });
-  } catch (error) {
-    console.error("Error adding answer:", error);
-    res.status(500).json({ error: "Internal Server Error" });
-  }
-};
+const addAnswer = createAddAnswerHandler({
+  getDb: () => db,
+  notify: sendAnswerNotificationBackground,
+});
 
 // GET: Search questions by content with pagination
 const searchQuestions = async (req, res) => {
@@ -269,6 +290,7 @@ const searchQuestions = async (req, res) => {
 };
 
 module.exports = {
+  createAddAnswerHandler,
   createQuestion,
   createQuestionV2,
   getQuestions,
