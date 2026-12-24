@@ -3,9 +3,16 @@ const {
   isDeletedUser,
   normalizeTenDigitPhone,
 } = require("../utils/auth.token");
+const { getRegistrationError } = require("../utils/registration.validator");
 
 exports.registerUser = async (req, res) => {
-  const { name, email, phone, state, query, source } = req.body;
+  const body = req.body || {};
+  const invalid = getRegistrationError(body);
+  if (invalid) {
+    return res.status(400).json({ success: false, message: invalid });
+  }
+
+  const { name, email, phone, state, query, source } = body;
   const cleanPhone = normalizeTenDigitPhone(phone);
   const docId = `91${cleanPhone}`;
   const loginUsersRef = db.collection("login_users").doc(docId);
@@ -61,7 +68,13 @@ exports.registerUser = async (req, res) => {
 };
 
 exports.registerUserV2 = async (req, res) => {
-  const { name, email, phone, state, query, source } = req.body;
+  const body = req.body || {};
+  const invalid = getRegistrationError(body, { withCountryCode: true });
+  if (invalid) {
+    return res.status(400).json({ success: false, message: invalid });
+  }
+
+  const { name, email, phone, state, query, source } = body;
   const docId = `${phone}`;
   const loginUsersRef = db.collection("login_users").doc(docId);
 

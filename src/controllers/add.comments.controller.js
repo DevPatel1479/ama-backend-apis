@@ -1,4 +1,5 @@
-const { db, admin } = require("../config/firebase");
+const { db } = require("../config/firebase");
+const { clampLimit } = require("../utils/page.limit");
 const {
   sendCommentNotificationBackground,
 } = require("../services/comment.notification.service");
@@ -40,7 +41,6 @@ const addComment = async (req, res) => {
     const questionData = questionSnap.data();
     const questionOwnerPhone = phone;
     const final_phone = questionData.phone;
-    // console.log(`getting user phone ${questionOwnerPhone}`);
     const questionOwnerRole = questionData.userRole;
 
     // 🔹 Add comment to question
@@ -73,7 +73,6 @@ const addComment = async (req, res) => {
         questionId,
       }),
     ]);
-    // console.log(`final phone checker : ${final_phone != questionOwnerPhone}`);
     if (final_phone != questionOwnerPhone) {
       await sendCommentNotificationBackground({
         questionOwnerPhone: final_phone,
@@ -88,7 +87,7 @@ const addComment = async (req, res) => {
     res.status(201).json({ id: commentId, ...commentData });
   } catch (error) {
     console.error("🔥 Error adding comment:", error.message, error.stack);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: "Could not add the comment. Please try again." });
   }
 };
 
@@ -102,7 +101,7 @@ const getComments = async (req, res) => {
       .doc(questionId)
       .collection("comments")
       .orderBy("timestamp", "desc")
-      .limit(Number(limit));
+      .limit(clampLimit(limit));
 
     if (lastVisible) {
       const lastDoc = await db

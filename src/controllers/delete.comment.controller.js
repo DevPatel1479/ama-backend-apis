@@ -1,5 +1,6 @@
 const { db } = require("../config/firebase");
 const admin = require("firebase-admin"); // ✅ add this line
+const { publicErrorMessage } = require("../utils/public.error");
 
 /**
  * DELETE COMMENT
@@ -52,7 +53,7 @@ exports.deleteComment = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: publicErrorMessage(error, "Could not delete the comment."),
     });
   }
 };

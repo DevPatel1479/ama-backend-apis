@@ -15,7 +15,7 @@ const voteReplyController = async (req, res) => {
     res.status(200).json({ message: `Reply ${type}d successfully`, data: updatedReply });
   } catch (err) {
     console.error('Vote Reply Error:', err.message);
-    res.status(500).json({ message: 'Internal Server Error', error: err.message });
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 };
 

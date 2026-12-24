@@ -7,7 +7,6 @@ exports.sendAnswerNotificationBackground = async ({
   user_role,
   questionId,
 }) => {
-  // console.log("calling this  ... ");
   try {
     const phoneDocId = `91${phone}`;
 

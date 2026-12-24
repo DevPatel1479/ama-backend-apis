@@ -54,13 +54,11 @@ async function sendWhatsappOTP(phone, otp) {
   });
 
   if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`WATI API Error ${response.status}: ${text}`);
+    // The reply can contain the phone number and code, so only keep the status.
+    throw new Error(`WATI API Error ${response.status}`);
   }
 
-  const result = await response.json();
-  console.log("WATI API response:", result);
-  return result;
+  return response.json();
 }
 
 async function sendWhatsappOTPV2(phone, otp) {
@@ -101,13 +99,11 @@ async function sendWhatsappOTPV2(phone, otp) {
   });
 
   if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`WATI API Error ${response.status}: ${text}`);
+    // The reply can contain the phone number and code, so only keep the status.
+    throw new Error(`WATI API Error ${response.status}`);
   }
 
-  const result = await response.json();
-  console.log("WATI API response:", result);
-  return result;
+  return response.json();
 }
 
 function createOtpService({

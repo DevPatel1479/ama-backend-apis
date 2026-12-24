@@ -33,7 +33,6 @@ exports.submitFeedback = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Internal server error while submitting feedback",
-      error: error.message,
     });
   }
 };
@@ -70,7 +69,6 @@ exports.submitFeedbackV2 = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Internal server error while submitting feedback",
-      error: error.message,
     });
   }
 };

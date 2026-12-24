@@ -1,108 +1,68 @@
-// team.controller.js
-const { amaDb } = require("../config/amaFirebase");
-
-// exports.getTeamMembers = async (req, res) => {
-//   try {
-//     let { page = 1, limit = 10 } = req.query;
-//     page = parseInt(page);
-//     limit = parseInt(limit);
-
-//     const skip = (page - 1) * limit;
-
-//     const usersRef = amaDb.collection("users");
-
-//     // Sort by "sort" field (ascending)
-//     const querySnapshot = await usersRef
-//       .orderBy("sort")
-//       .offset(skip)
-//       .limit(limit)
-//       .get();
-
-//     const results = [];
-//     querySnapshot.forEach((doc) => {
-//       const data = doc.data();
-//       results.push({
-//         id: doc.id,
-//         image: data.image || "",
-//         name: data.name || "",
-//         position: data.position || "",
-//       });
-//     });
-
-//     // Get total count for pagination
-//     const totalSnapshot = await usersRef.get();
-//     const total = totalSnapshot.size;
-//     const totalPages = Math.ceil(total / limit);
-
-//     return res.status(200).json({
-//       success: true,
-//       page,
-//       limit,
-//       total,
-//       totalPages,
-//       data: results,
-//     });
-//   } catch (error) {
-//     console.error("🔥 Error fetching team members:", error);
-//     return res.status(500).json({
-//       success: false,
-//       message: "Server error while fetching team data",
-//     });
-//   }
-// };
-
-// team.controller.js
+const { getAmaDb } = require("../config/amaFirebase");
+const { clampLimit } = require("../utils/page.limit");
 
 const ROLE_PRIORITY = ["lawyer", "tech", "business_development"];
+const TEAM_CACHE_MS = 5 * 60 * 1000;
 
-exports.getTeamMembers = async (req, res) => {
-  try {
-    let { page = 1, limit = 10 } = req.query;
-    page = parseInt(page);
-    limit = parseInt(limit);
+function createGetTeamMembers(getDb, now = Date.now) {
+  let cache = null;
 
-    const skip = (page - 1) * limit;
-    const usersRef = amaDb.collection("users");
+  async function loadTeam() {
+    if (cache && now() - cache.loadedAt < TEAM_CACHE_MS) return cache.members;
 
-    // 🚀 Run all role queries in parallel
-    const roleQueries = ROLE_PRIORITY.map((role) =>
-      usersRef.where("role", "==", role).orderBy("sort", "asc").get(),
+    const usersRef = getDb().collection("users");
+    const snapshots = await Promise.all(
+      ROLE_PRIORITY.map((role) =>
+        usersRef
+          .where("role", "==", role)
+          .orderBy("sort", "asc")
+          .select("image", "name", "position")
+          .get(),
+      ),
     );
 
-    const snapshots = await Promise.all(roleQueries);
-
-    let mergedResults = [];
-
-    snapshots.forEach((snapshot) => {
-      snapshot.forEach((doc) => {
+    const members = snapshots.flatMap((snapshot) =>
+      snapshot.docs.map((doc) => {
         const data = doc.data();
-        mergedResults.push({
+        return {
           id: doc.id,
           image: data.image || "",
           name: data.name || "",
           position: data.position || "",
-        });
-      });
-    });
+        };
+      }),
+    );
 
-    // 🔁 Same pagination logic
-    const total = mergedResults.length;
-    const totalPages = Math.ceil(total / limit);
-    const paginatedData = mergedResults.slice(skip, skip + limit);
-
-    return res.status(200).json({
-      success: true,
-      page,
-      limit,
-      total,
-      totalPages,
-      data: paginatedData,
-    });
-  } catch (error) {
-    console.error("🔥 Error fetching team members:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Server error while fetching team data",
-    });
+    cache = { members, loadedAt: now() };
+    return members;
   }
-};
+
+  return async (req, res) => {
+    try {
+      const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+      const limit = clampLimit(req.query.limit);
+      const skip = (page - 1) * limit;
+
+      const members = await loadTeam();
+      const total = members.length;
+
+      return res.status(200).json({
+        success: true,
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+        data: members.slice(skip, skip + limit),
+      });
+    } catch (error) {
+      console.error("🔥 Error fetching team members:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Server error while fetching team data",
+      });
+    }
+  };
+}
+
+exports.createGetTeamMembers = createGetTeamMembers;
+exports.getTeamMembers = createGetTeamMembers(getAmaDb);

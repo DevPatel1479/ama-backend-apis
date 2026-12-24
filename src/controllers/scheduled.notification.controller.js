@@ -30,6 +30,12 @@ exports.createScheduledNotification = async (req, res) => {
     // Combine date + time → UTC
 
     const scheduledAt = new Date(scheduled_at_utc);
+    if (Number.isNaN(scheduledAt.getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: "scheduled_at_utc must be a valid date",
+      });
+    }
 
     const docData = {
       user_id,
@@ -59,7 +65,6 @@ exports.createScheduledNotification = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Internal server error",
-      error: error.message,
     });
   }
 };
@@ -89,7 +94,6 @@ exports.getDueScheduledNotifications = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to fetch scheduled notifications",
-      error: error.message,
     });
   }
 };
@@ -125,7 +129,6 @@ exports.updateScheduledNotificationStatus = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to update scheduled notification",
-      error: error.message,
     });
   }
 };

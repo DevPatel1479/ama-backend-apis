@@ -1,5 +1,9 @@
 const express = require("express");
+const helmet = require("helmet");
 const app = express();
+// Security headers. The resource policy stays off so any website already using
+// this API keeps working.
+app.use(helmet({ crossOriginResourcePolicy: false }));
 app.use(express.json()); // parse application/json
 app.use(express.urlencoded({ extended: true }));
 
@@ -35,7 +39,6 @@ const billCutLeadsRoutes = require("./src/routes/billCutLeads.routes");
 const updateQueryRemarksRoutes = require("./src/routes/update.query.remarks.routes");
 const accountRoutes = require("./src/routes/account.routes");
 
-app.use(express.json());
 app.use("/api", registerRoutes);
 app.use("/api", loginRoutes);
 app.use("/api", clearOtpRoute);
@@ -75,16 +78,14 @@ app.use((err, req, res, next) => {
     });
   }
 
-  // Optional: Handle other errors
+  // Request-parsing errors can quote the request itself (phone, OTP), so log only
+  // their type.
+  console.error("Unhandled error:", err.type || err);
   return res.status(500).json({
     success: false,
     message: "Internal server error.",
-    error: err.message,
   });
 });
-
-// const PORT = process.env.PORT || 5000;
-// app.listen(PORT, () => console.log(`Server is running on port ${PORT}`));
 
 if (require.main === module) {
   const PORT = process.env.PORT || 5000;

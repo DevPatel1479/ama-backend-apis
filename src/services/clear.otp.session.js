@@ -1,7 +1,4 @@
-// const { getFirestore } = require("firebase-admin/firestore");
 const { db } = require("../config/firebase");
-
-// const db = getFirestore();
 
 async function clearOtpSession(phone, role) {
   const docId = `91${phone}`;

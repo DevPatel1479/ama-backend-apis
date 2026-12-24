@@ -48,6 +48,7 @@ exports.sendNotificationToAllAdvocates = async (req, res) => {
       timestamp: unixTs,
       sent_by: user_id,
       topics: topics,
+      phone: "GLOBAL", // the in-app list only shows messages with a phone
     };
 
     const rolesToStore = [];
@@ -72,7 +73,6 @@ exports.sendNotificationToAllAdvocates = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to send notification",
-      error: error.message,
     });
   }
 };
@@ -125,6 +125,7 @@ exports.sendNotificationToAllAdvocatesV2 = async (req, res) => {
       timestamp: unixTs,
       sent_by: user_id,
       topics: topics,
+      phone: "GLOBAL", // the in-app list only shows messages with a phone
     };
 
     const rolesToStore = [];
@@ -149,7 +150,6 @@ exports.sendNotificationToAllAdvocatesV2 = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to send notification",
-      error: error.message,
     });
   }
 };

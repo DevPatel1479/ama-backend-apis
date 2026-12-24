@@ -1,6 +1,5 @@
 // required: firestore handles & admin SDK from your config
 const { db, admin } = require("../config/firebase");
-const FieldValue = admin.firestore.FieldValue;
 
 exports.resolveQuery = async (req, res) => {
   try {
@@ -171,7 +170,7 @@ exports.resolveQuery = async (req, res) => {
           console.error("FCM sending error:", fcmErr);
         }
       } else {
-        console.log("⚠ No FCM token found for user:", parentDocId);
+        console.log("⚠ No FCM token found for the user");
       }
     }
 
@@ -363,7 +362,7 @@ exports.resolveQueryV2 = async (req, res) => {
           console.error("FCM sending error:", fcmErr);
         }
       } else {
-        console.log("⚠ No FCM token found for user:", parentDocId);
+        console.log("⚠ No FCM token found for the user");
       }
     }
 

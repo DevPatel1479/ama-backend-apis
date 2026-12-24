@@ -1,6 +1,6 @@
 // controllers/getClientRemarksController.js
 
-const { crmDb } = require("../config/crmFirebase");
+const { getCrmDb } = require("../config/crmFirebase");
 const { db } = require("../config/firebase");
 exports.getClientRemarks = async (req, res) => {
   try {
@@ -36,7 +36,7 @@ exports.getClientRemarks = async (req, res) => {
 
     // 📌 Query Firestore: clients collection
     if (serviceType === "loan settlement") {
-      snapshot = await crmDb
+      snapshot = await getCrmDb()
         .collection("clients")
         .where("phone", "==", phone)
         .limit(1)

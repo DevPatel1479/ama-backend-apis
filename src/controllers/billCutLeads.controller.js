@@ -1,9 +1,11 @@
-const { crmDb } = require("../config/crmFirebase");
+const { getCrmDb } = require("../config/crmFirebase");
+const { clampLimit } = require("../utils/page.limit");
+const { runLeadSearch } = require("../utils/lead.search");
 
 exports.fetchBillCutLeadsTest = async (req, res) => {
   try {
     let { name, limit = 20, cursorId, search } = req.query;
-    limit = Number(limit);
+    limit = clampLimit(limit, 20);
 
     if (!name) {
       return res.status(400).json({ message: "name is required" });
@@ -11,7 +13,7 @@ exports.fetchBillCutLeadsTest = async (req, res) => {
 
     // ---------------- NORMAL FLOW (NO SEARCH) ----------------
     if (!search || !search.trim()) {
-      let query = crmDb
+      let query = getCrmDb()
         .collection("billcutLeads")
         .where("assigned_to", "==", name) // KEEP your DB-level filter
         .orderBy("synced_date", "desc")
@@ -19,7 +21,7 @@ exports.fetchBillCutLeadsTest = async (req, res) => {
         .limit(limit);
 
       if (cursorId) {
-        const lastDocSnap = await crmDb
+        const lastDocSnap = await getCrmDb()
           .collection("billcutLeads")
           .doc(cursorId)
           .get();
@@ -46,101 +48,12 @@ exports.fetchBillCutLeadsTest = async (req, res) => {
     }
 
     // ---------------- SEARCH FLOW (LAYERED) ----------------
-    const searchLower = search.toLowerCase().trim();
-    const queries = [];
-
     const createBaseQuery = () => {
-      let q = crmDb.collection("billcutLeads").where("assigned_to", "==", name); // KEEP your backend filter
+      let q = getCrmDb().collection("billcutLeads").where("assigned_to", "==", name); // KEEP your backend filter
       return q;
     };
 
-    // Phone search
-    const stripped = searchLower.replace(/\D/g, "");
-    if (stripped.length >= 4) {
-      const num = Number(stripped);
-      if (!isNaN(num)) {
-        queries.push(
-          createBaseQuery().where("mobile", "==", num).limit(50).get(),
-        );
-        queries.push(
-          createBaseQuery().where("phone", "==", num).limit(50).get(),
-        );
-        queries.push(
-          createBaseQuery().where("number", "==", num).limit(50).get(),
-        );
-      }
-      // Numeric Range Match
-      if (stripped.length > 0 && stripped.length < 10 && !isNaN(num)) {
-        const padCount = 10 - stripped.length;
-        const min = num * Math.pow(10, padCount);
-        const max = min + Math.pow(10, padCount) - 1;
-        queries.push(
-          createBaseQuery()
-            .where("mobile", ">=", min)
-            .where("mobile", "<=", max)
-            .limit(50)
-            .get(),
-        );
-        queries.push(
-          createBaseQuery()
-            .where("phone", ">=", min)
-            .where("phone", "<=", max)
-            .limit(50)
-            .get(),
-        );
-        queries.push(
-          createBaseQuery()
-            .where("number", ">=", min)
-            .where("number", "<=", max)
-            .limit(50)
-            .get(),
-        );
-      }
-
-      // String Range Match for Phone
-      queries.push(
-        createBaseQuery()
-          .where("mobile", ">=", stripped)
-          .where("mobile", "<=", stripped + "\uf8ff")
-          .limit(50)
-          .get(),
-      );
-      queries.push(
-        createBaseQuery()
-          .where("phone", ">=", stripped)
-          .where("phone", "<=", stripped + "\uf8ff")
-          .limit(50)
-          .get(),
-      );
-      queries.push(
-        createBaseQuery()
-          .where("number", ">=", stripped)
-          .where("number", "<=", stripped + "\uf8ff")
-          .limit(50)
-          .get(),
-      );
-    }
-
-    // Name search (same multi-case logic as client backend)
-    const terms = new Set([
-      search,
-      searchLower,
-      searchLower.charAt(0).toUpperCase() + searchLower.slice(1),
-      searchLower.toUpperCase(),
-    ]);
-
-    terms.forEach((term) => {
-      if (!term) return;
-      queries.push(
-        createBaseQuery()
-          .where("name", ">=", term)
-          .where("name", "<=", term + "\uf8ff")
-          .limit(50)
-          .get(),
-      );
-    });
-
-    const snapshots = await Promise.all(queries);
+    const snapshots = await runLeadSearch(createBaseQuery, search);
 
     const mergedDocs = new Map();
     snapshots.forEach((snap) => {
@@ -200,18 +113,18 @@ exports.fetchBillCutLeadsAdmin = async (req, res) => {
         message: "Forbidden: Unauthenticated or insufficient permissions",
       });
     }
-    limit = Number(limit);
+    limit = clampLimit(limit, 20);
 
     // ---------------- NORMAL FLOW (NO SEARCH) ----------------
     if (!search || !search.trim()) {
-      let query = crmDb
+      let query = getCrmDb()
         .collection("billcutLeads")
         .orderBy("synced_date", "desc") // KEEP your sorting
         .orderBy("__name__")
         .limit(limit);
 
       if (cursorId) {
-        const lastDocSnap = await crmDb
+        const lastDocSnap = await getCrmDb()
           .collection("billcutLeads")
           .doc(cursorId)
           .get();
@@ -238,98 +151,9 @@ exports.fetchBillCutLeadsAdmin = async (req, res) => {
     }
 
     // ---------------- SEARCH FLOW (LAYERED) ----------------
-    const searchLower = search.toLowerCase().trim();
-    const queries = [];
+    const createBaseQuery = () => getCrmDb().collection("billcutLeads");
 
-    const createBaseQuery = () => crmDb.collection("billcutLeads");
-
-    // Phone search
-    const stripped = searchLower.replace(/\D/g, "");
-    if (stripped.length >= 4) {
-      const num = Number(stripped);
-      if (!isNaN(num)) {
-        queries.push(
-          createBaseQuery().where("mobile", "==", num).limit(50).get(),
-        );
-        queries.push(
-          createBaseQuery().where("phone", "==", num).limit(50).get(),
-        );
-        queries.push(
-          createBaseQuery().where("number", "==", num).limit(50).get(),
-        );
-      }
-      // Numeric Range Match
-      if (stripped.length > 0 && stripped.length < 10 && !isNaN(num)) {
-        const padCount = 10 - stripped.length;
-        const min = num * Math.pow(10, padCount);
-        const max = min + Math.pow(10, padCount) - 1;
-        queries.push(
-          createBaseQuery()
-            .where("mobile", ">=", min)
-            .where("mobile", "<=", max)
-            .limit(50)
-            .get(),
-        );
-        queries.push(
-          createBaseQuery()
-            .where("phone", ">=", min)
-            .where("phone", "<=", max)
-            .limit(50)
-            .get(),
-        );
-        queries.push(
-          createBaseQuery()
-            .where("number", ">=", min)
-            .where("number", "<=", max)
-            .limit(50)
-            .get(),
-        );
-      }
-
-      // String Range Match for Phone
-      queries.push(
-        createBaseQuery()
-          .where("mobile", ">=", stripped)
-          .where("mobile", "<=", stripped + "\uf8ff")
-          .limit(50)
-          .get(),
-      );
-      queries.push(
-        createBaseQuery()
-          .where("phone", ">=", stripped)
-          .where("phone", "<=", stripped + "\uf8ff")
-          .limit(50)
-          .get(),
-      );
-      queries.push(
-        createBaseQuery()
-          .where("number", ">=", stripped)
-          .where("number", "<=", stripped + "\uf8ff")
-          .limit(50)
-          .get(),
-      );
-    }
-
-    // Name search
-    const terms = new Set([
-      search,
-      searchLower,
-      searchLower.charAt(0).toUpperCase() + searchLower.slice(1),
-      searchLower.toUpperCase(),
-    ]);
-
-    terms.forEach((term) => {
-      if (!term) return;
-      queries.push(
-        createBaseQuery()
-          .where("name", ">=", term)
-          .where("name", "<=", term + "\uf8ff")
-          .limit(50)
-          .get(),
-      );
-    });
-
-    const snapshots = await Promise.all(queries);
+    const snapshots = await runLeadSearch(createBaseQuery, search);
 
     const mergedDocs = new Map();
     snapshots.forEach((snap) => {

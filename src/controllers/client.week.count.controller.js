@@ -7,6 +7,7 @@ exports.getWeeklyClientCount = async (req, res) => {
     const snapshot = await db
       .collection("login_users")
       .where("role", "==", "client")
+      .select("start_date") // the count needs no other field
       .get();
 
     // Filter only client documents
@@ -45,6 +46,6 @@ exports.getWeeklyClientCount = async (req, res) => {
     });
   } catch (error) {
     console.error("Error fetching weekly client count:", error);
-    return res.status(500).json({ error: error.message });
+    return res.status(500).json({ error: "Internal server error" });
   }
 };

@@ -1,4 +1,5 @@
-const { db, admin } = require("../config/firebase");
+const { db } = require("../config/firebase");
+const { clampLimit } = require("../utils/page.limit");
 const {
   sendAnswerNotificationBackground,
 } = require("../services/notification.service");
@@ -85,7 +86,7 @@ const getQuestions = async (req, res) => {
     let query = db
       .collection("questions")
       .orderBy("timestamp", "desc")
-      .limit(Number(limit));
+      .limit(clampLimit(limit));
 
     if (lastVisible) {
       const lastDoc = await db.collection("questions").doc(lastVisible).get();
@@ -119,13 +120,11 @@ const getUserQuestions = async (req, res) => {
     const { userId } = req.params;
     const { limit = 10, lastVisible } = req.query;
 
-    console.log("Fetching for userId:", userId);
-
     let query = db
       .collection("questions")
       .where("userId", "==", userId)
       .orderBy("timestamp", "desc")
-      .limit(Number(limit));
+      .limit(clampLimit(limit));
 
     // ✅ Pagination using Unix timestamp
     if (lastVisible) {
@@ -242,7 +241,7 @@ const searchQuestions = async (req, res) => {
       .orderBy("content")
       .where("content", ">=", searchTerm)
       .where("content", "<=", searchTerm + "\uf8ff")
-      .limit(Number(limit));
+      .limit(clampLimit(limit));
 
     // Pagination support
     if (lastVisible) {

@@ -1,6 +1,5 @@
-const { db, admin } = require("../config/firebase");
-const { crmDb } = require("../config/crmFirebase");
-const FieldValue = admin.firestore.FieldValue;
+const { db } = require("../config/firebase");
+const { getCrmDb } = require("../config/crmFirebase");
 
 // POST /raise-query
 exports.raiseQuery = async (req, res) => {
@@ -15,10 +14,9 @@ exports.raiseQuery = async (req, res) => {
     }
 
     // Document ID format for app_clients
-    // const clientDocId = `ama_${role}_${phone}`;
 
     // Fetch alloc_adv and alloc_adv_secondary
-    const clientsRef = crmDb.collection("clients");
+    const clientsRef = getCrmDb().collection("clients");
     const clientQuery = await clientsRef
       .where("phone", "==", phone) // <-- Filter by phone
       .limit(1)
@@ -82,87 +80,6 @@ exports.raiseQuery = async (req, res) => {
 
 // GET /get-queries
 // Accepts: role, phone, limit, lastSubmittedAt
-// exports.getQueries = async (req, res) => {
-//   try {
-//     const { role, phone, limit = 10, lastSubmittedAt } = req.query;
-//     const limitInt = parseInt(limit, 10);
-
-//     let queryRef;
-
-//     // Case 1: specific user's queries (unchanged)
-//     if (role && phone) {
-//       const docId = `${role}_${phone}`;
-//       queryRef = db
-//         .collection("queries")
-//         .doc(docId)
-//         .collection("userQueries")
-//         .orderBy("submitted_at", "desc")
-//         .limit(limitInt);
-
-//       if (lastSubmittedAt) {
-//         queryRef = queryRef.startAfter(parseInt(lastSubmittedAt, 10));
-//       }
-//     }
-//     // Case 2: global queries -> use top-level allQueries (no collectionGroup)
-//     else {
-//       queryRef = db
-//         .collection("allQueries")
-//         .orderBy("submitted_at", "desc")
-//         .limit(limitInt);
-
-//       if (lastSubmittedAt) {
-//         queryRef = queryRef.startAfter(parseInt(lastSubmittedAt, 10));
-//       }
-//     }
-
-//     const snapshot = await queryRef.get();
-
-//     if (snapshot.empty) {
-//       return res.status(200).json({
-//         success: true,
-//         message: "No queries found.",
-//         queries: [],
-//         nextPageCursor: null,
-//       });
-//     }
-
-//     const queries = [];
-//     snapshot.forEach((doc) => {
-//       queries.push({
-//         id: doc.id,
-//         path: doc.ref.path,
-//         ...doc.data(),
-//       });
-//     });
-
-//     const lastQuery = queries[queries.length - 1];
-
-//     return res.status(200).json({
-//       success: true,
-//       message: "Queries fetched successfully.",
-//       queries,
-//       nextPageCursor: lastQuery.submitted_at, // send timestamp as cursor
-//     });
-//   } catch (error) {
-//     // Optional: detect Firestore index error and return friendly message
-//     if (error && error.code === 9) {
-//       console.error("Firestore index error in getQueries:", error);
-//       return res.status(500).json({
-//         success: false,
-//         message:
-//           "Firestore requires an index for this query. If you're using collectionGroup, create the required index or use the top-level 'allQueries' collection.",
-//       });
-//     }
-
-//     console.error("Error in getQueries:", error);
-//     return res.status(500).json({
-//       success: false,
-//       message: "Internal server error.",
-//     });
-//   }
-// };
-
-// controllers/queries.controller.js (or wherever getQueries is)
 exports.getQueries = async (req, res) => {
   try {
     const { role, phone, limit = 10, lastSubmittedAt, status } = req.query;
@@ -259,10 +176,9 @@ exports.raiseQueryV2 = async (req, res) => {
     }
 
     // Document ID format for app_clients
-    // const clientDocId = `ama_${role}_${phone}`;
 
     // Fetch alloc_adv and alloc_adv_secondary
-    const clientsRef = crmDb.collection("clients");
+    const clientsRef = getCrmDb().collection("clients");
     const clientQuery = await clientsRef
       .where("phone", "==", phone) // <-- Filter by phone
       .limit(1)

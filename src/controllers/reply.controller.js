@@ -19,7 +19,7 @@ const addReplyController = async (req, res) => {
     res.status(200).json({ message: 'Reply added successfully', data: addedReply });
   } catch (err) {
     console.error('Add Reply Error:', err.message);
-    res.status(500).json({ message: 'Internal Server Error', error: err.message });
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 };
 

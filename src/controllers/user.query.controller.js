@@ -1,4 +1,5 @@
 const { db, admin } = require("../config/firebase");
+const { clampLimit } = require("../utils/page.limit");
 
 exports.submitUserQuery = async (req, res) => {
   try {
@@ -58,7 +59,6 @@ exports.submitUserQuery = async (req, res) => {
 
     // ✨ Now handle the ADVOCATE-side document update
     if (parts.length === 3 && advocatePhone) {
-      const clientPhone = parts[1]; // Extract client phone number
       const advocateDocRef = db.collection("user_query").doc(advocatePhone);
 
       const advocateQueryData = {
@@ -74,7 +74,6 @@ exports.submitUserQuery = async (req, res) => {
         { merge: true }
       );
     } else if (parts.length === 2 && advocatePhone) {
-      const clientPhone = parts[1]; // Extract client phone number
       const advocateDocRef = db.collection("user_query").doc(advocatePhone);
 
       const advocateQueryData = {
@@ -102,14 +101,14 @@ exports.submitUserQuery = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Internal Server Error",
-      error: error.message,
     });
   }
 };
 
 /// ======================= older getUserQuery logic ========================================
 exports.getUserQuery = async (req, res) => {
-  const { user_id, page = 1, limit = 10 } = req.body;
+  const { user_id, page = 1 } = req.body;
+  const limit = clampLimit(req.body.limit);
 
   try {
     if (!user_id) {
@@ -167,19 +166,6 @@ exports.getUserQuery = async (req, res) => {
     const data = queryDoc.data();
     const allQueries = data.queries || [];
 
-    // // Sort by latest first
-    // allQueries.sort((a, b) => b.submitted_at - a.submitted_at);
-
-    // const total = allQueries.length;
-    // const startIndex = (page - 1) * limit;
-    // const endIndex = page * limit;
-
-    // // const paginatedQueries = allQueries.slice(startIndex, endIndex);
-    // const paginatedQueries = allQueries
-    //   .map((query, index) => ({ ...query, originalIndex: index })) // 👈 attach original index
-    //   .sort((a, b) => b.submitted_at - a.submitted_at)
-    //   .slice(startIndex, endIndex);
-
     // First attach original index BEFORE sorting
     const allQueriesWithIndex = allQueries.map((query, index) => ({
       ...query,
@@ -200,7 +186,7 @@ exports.getUserQuery = async (req, res) => {
       message: "User queries retrieved successfully",
       documentId: matchedDocId,
       page: Number(page),
-      limit: Number(limit),
+      limit,
       total,
       hasMore: endIndex < total,
       queries: paginatedQueries,
@@ -210,13 +196,13 @@ exports.getUserQuery = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Internal Server Error",
-      error: error.message,
     });
   }
 };
 
 exports.getAdminUserQuery = async (req, res) => {
-  const { user_id, page = 1, limit = 10 } = req.body;
+  const { user_id, page = 1 } = req.body;
+  const limit = clampLimit(req.body.limit);
 
   try {
     if (!user_id || !user_id.startsWith("admin_")) {
@@ -282,7 +268,7 @@ exports.getAdminUserQuery = async (req, res) => {
       success: true,
       message: "Admin user queries retrieved successfully",
       page: Number(page),
-      limit: Number(limit),
+      limit,
       total,
       hasMore: endIndex < total,
       queries: paginatedQueries,
@@ -292,7 +278,6 @@ exports.getAdminUserQuery = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Internal Server Error",
-      error: error.message,
     });
   }
 };
@@ -321,7 +306,6 @@ exports.updateUserQueryStatus = async (req, res) => {
 
     const advocateData = advocateDocSnap.data();
     const queries = advocateData.queries || [];
-    // console.log(`Advocate document data ${JSON.stringify(advocateData, null, 2)}`);
     if (query_idx < 0 || query_idx >= queries.length) {
       return res.status(400).json({
         success: false,
@@ -338,7 +322,6 @@ exports.updateUserQueryStatus = async (req, res) => {
 
     // Step 2: Get linked documentId and update that as well
     const clientDocId = queries[query_idx].documentId;
-    // console.log(`client document found ${clientDocId}`);
     if (clientDocId) {
       const clientDocRef = userQueryRef.doc(clientDocId);
       const clientDocSnap = await clientDocRef.get();
@@ -366,7 +349,6 @@ exports.updateUserQueryStatus = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Internal Server Error",
-      error: error.message,
     });
   }
 };
@@ -446,11 +428,6 @@ exports.updateAdminUserQueryStatus = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Internal Server Error",
-      error: error.message,
     });
   }
 };
-
-// exports.getAssignedQuery = async(req, res) =>{
-//   const {phone} = req.body;
-// }

@@ -1,5 +1,5 @@
 const { db } = require("../config/firebase");
-const { crmDb } = require("../config/crmFirebase");
+const { getCrmDb } = require("../config/crmFirebase");
 
 exports.getUserProfile = async (req, res) => {
   const { role, phone } = req.body;
@@ -27,21 +27,18 @@ exports.getUserProfile = async (req, res) => {
       data: docSnap.data(),
     });
   } catch (error) {
+    console.error("Error fetching profile:", error);
     return res.status(500).json({
       success: false,
       message: "Something went wrong",
-      error: error.message,
     });
   }
 };
 
 exports.getUserCompleteInfo = async (req, res) => {
   const { phone } = req.body;
-  //   const docId = `ama_client_${phone}`;
   try {
-    // const docRef = db.collection("app_clients").doc(docId);
-    // const docSnap = await docRef.get();
-    const snapshot = await crmDb
+    const snapshot = await getCrmDb()
       .collection("clients")
       .where("phone", "==", phone)
       .limit(1)
@@ -61,10 +58,10 @@ exports.getUserCompleteInfo = async (req, res) => {
       data: docSnap.data(),
     });
   } catch (error) {
+    console.error("Error fetching profile:", error);
     return res.status(500).json({
       success: false,
       message: "Something went wrong",
-      error: error.message,
     });
   }
 };
