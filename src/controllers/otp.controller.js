@@ -1,6 +1,16 @@
 const otpService = require("../services/otp.service");
 const { signAuthToken } = require("../utils/auth.token");
-const { publicErrorMessage } = require("../utils/public.error");
+const { OtpError } = require("../utils/otp.error");
+
+function sendFailure(res, error, fallbackMessage) {
+  if (error instanceof OtpError) {
+    return res
+      .status(error.status)
+      .json({ success: false, message: error.message });
+  }
+  console.error("OTP error:", error);
+  return res.status(500).json({ success: false, message: fallbackMessage });
+}
 
 function createOtpControllers(service) {
   async function sendOtpController(req, res) {
@@ -16,14 +26,7 @@ function createOtpControllers(service) {
         .status(200)
         .json({ success: true, message: "OTP sent successfully" });
     } catch (error) {
-      console.error("OTP send failed:", error.message);
-      return res.status(500).json({
-        success: false,
-        message: publicErrorMessage(
-          error,
-          "Could not send the OTP. Please try again."
-        ),
-      });
+      return sendFailure(res, error, "Could not send OTP. Please try again.");
     }
   }
 
@@ -58,14 +61,7 @@ function createOtpControllers(service) {
 
       return res.status(200).json(payload);
     } catch (error) {
-      console.error("OTP verify failed:", error.message);
-      return res.status(400).json({
-        success: false,
-        message: publicErrorMessage(
-          error,
-          "Could not verify the OTP. Please try again."
-        ),
-      });
+      return sendFailure(res, error, "Could not verify OTP. Please try again.");
     }
   }
 
@@ -82,14 +78,7 @@ function createOtpControllers(service) {
         .status(200)
         .json({ success: true, message: "OTP sent successfully" });
     } catch (error) {
-      console.error("OTP send failed:", error.message);
-      return res.status(500).json({
-        success: false,
-        message: publicErrorMessage(
-          error,
-          "Could not send the OTP. Please try again."
-        ),
-      });
+      return sendFailure(res, error, "Could not send OTP. Please try again.");
     }
   }
 
@@ -124,14 +113,7 @@ function createOtpControllers(service) {
 
       return res.status(200).json(payload);
     } catch (error) {
-      console.error("OTP verify failed:", error.message);
-      return res.status(400).json({
-        success: false,
-        message: publicErrorMessage(
-          error,
-          "Could not verify the OTP. Please try again."
-        ),
-      });
+      return sendFailure(res, error, "Could not verify OTP. Please try again.");
     }
   }
 

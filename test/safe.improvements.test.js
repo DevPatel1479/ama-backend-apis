@@ -137,11 +137,9 @@ test("sign-up rejects blank or invalid details and saves nothing", async () => {
     { ...good, query: { nested: true } },
   ];
   for (const body of bad) {
-    for (const path of ["/register", "/register/v2"]) {
-      const result = await call("POST", path, body);
-      assert.equal(result.status, 400, `${path} ${JSON.stringify(body)}`);
-      assert.ok(result.body.message);
-    }
+    const result = await call("POST", "/register", body);
+    assert.equal(result.status, 400, JSON.stringify(body));
+    assert.ok(result.body.message);
   }
   assert.equal((await call("POST", "/register")).status, 400);
   assert.equal(main.all("login_users").length, usersBefore);
@@ -149,21 +147,14 @@ test("sign-up rejects blank or invalid details and saves nothing", async () => {
 
   assert.equal((await call("POST", "/register", good)).status, 201);
   assert.equal((await call("POST", "/register", good)).status, 409);
-  const v2 = { ...good, phone: "919222222222" };
-  assert.equal((await call("POST", "/register/v2", v2)).status, 201);
-  assert.equal(main.all("leads").length, 2);
+  assert.equal(main.all("leads").length, 1);
 });
 
 test("advocate alerts appear in the in-app notification list", async () => {
   const alert = { user_id: "client_9000000001", n_title: "New query", n_body: "Hi" };
-  for (const [path, user_id] of [
-    ["/notification/advocate/send", "client_9000000001"],
-    ["/notification/advocate/send/v2", "client_919000000001"],
-  ]) {
-    const sent = await call("POST", path, { ...alert, user_id });
-    assert.equal(sent.status, 200);
-  }
-  assert.equal(pushes.length, 2);
+  const sent = await call("POST", "/notification/advocate/send", alert);
+  assert.equal(sent.status, 200);
+  assert.equal(pushes.length, 1);
 
   const list = await call(
     "GET",
@@ -171,7 +162,7 @@ test("advocate alerts appear in the in-app notification list", async () => {
   );
   assert.deepEqual(
     list.body.data.map((n) => n.title),
-    ["New query", "New query"],
+    ["New query"],
   );
 });
 
@@ -199,7 +190,6 @@ test("no list returns more than 50 records, and normal pages still work", async 
   for (const [limit, expected] of [["1000", 50], ["20", 20], ["abc", null], ["-5", null]]) {
     const q = `limit=${limit}`;
     assert.equal(await size("GET", `/question/get?${q}`, "questions"), expected ?? 10);
-    assert.equal(await size("GET", `/question/user/u1?${q}`, "questions"), expected ?? 10);
     assert.equal(
       await size("POST", "/question/comment/get", "comments", {
         limit,
@@ -326,9 +316,10 @@ test("old notification list reads one page and keeps its totals", async () => {
 test("internal errors and phone numbers stay out of responses and logs", async (t) => {
   const secret = "WATI said 919000000001 code 123456";
   const { createOtpControllers } = require("../src/controllers/otp.controller");
-  const run = async (message, handler) => {
+  const { OtpError } = require("../src/utils/otp.error");
+  const run = async (error, handler) => {
     const fail = async () => {
-      throw new Error(message);
+      throw error;
     };
     const controllers = createOtpControllers({
       sendOTP: fail,
@@ -348,9 +339,9 @@ test("internal errors and phone numbers stay out of responses and logs", async (
       "sendOtpControllerV2",
       "verifyOtpControllerV2",
     ]) {
-      assert.doesNotMatch(await run(secret, handler), /WATI|9190|1234/);
+      assert.doesNotMatch(await run(new Error(secret), handler), /WATI|9190|1234/);
       for (const known of ["User not found", "Invalid OTP"]) {
-        assert.equal(await run(known, handler), known);
+        assert.equal(await run(new OtpError(400, known), handler), known);
       }
     }
   });

@@ -1,6 +1,7 @@
 // routes/feedbackRoutes.js
 const express = require("express");
 const router = express.Router();
+const closedApi = require("../middleware/closedApi");
 const {
   submitFeedback,
   submitFeedbackV2,
@@ -9,6 +10,6 @@ const {
 // POST /api/feedback/submit
 router.post("/submit", submitFeedback);
 
-router.post("/submit/v2", submitFeedbackV2);
+router.post("/submit/v2", closedApi, submitFeedbackV2);
 
 module.exports = router;

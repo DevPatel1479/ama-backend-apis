@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+const closedApi = require("../middleware/closedApi");
 const {
   getLeadByPhone,
   updateUserData,
@@ -10,7 +11,7 @@ const {
 // GET /api/leads/:phone
 router.get("/:phone", getLeadByPhone);
 router.put("/update", updateUserData);
-router.get("/:phone/v2", getLeadByPhoneV2);
-router.put("/update/v2", updateUserDataV2);
+router.get("/:phone/v2", closedApi, getLeadByPhoneV2);
+router.put("/update/v2", closedApi, updateUserDataV2);
 
 module.exports = router;

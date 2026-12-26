@@ -1,5 +1,6 @@
 const { db } = require("../config/firebase");
 const { clampLimit } = require("../utils/page.limit");
+const { createQuestionSearch } = require("../utils/question.search");
 const {
   sendAnswerNotificationBackground,
 } = require("../services/notification.service");
@@ -223,38 +224,26 @@ const addAnswer = createAddAnswerHandler({
   notify: sendAnswerNotificationBackground,
 });
 
+const findQuestions = createQuestionSearch(() => db);
+
 // GET: Search questions by content with pagination
 const searchQuestions = async (req, res) => {
   try {
     const { term, limit = 10, lastVisible } = req.query;
 
-    if (!term || term.trim() === "") {
+    if (typeof term !== "string" || term.trim() === "") {
       return res.status(400).json({
         error: "Search term is required",
       });
     }
 
-    const searchTerm = term.toLowerCase();
+    const { results, hasMore } = await findQuestions({
+      term,
+      limit: clampLimit(limit),
+      afterId: lastVisible,
+    });
 
-    let query = db
-      .collection("questions")
-      .orderBy("content")
-      .where("content", ">=", searchTerm)
-      .where("content", "<=", searchTerm + "\uf8ff")
-      .limit(clampLimit(limit));
-
-    // Pagination support
-    if (lastVisible) {
-      const lastDoc = await db.collection("questions").doc(lastVisible).get();
-
-      if (lastDoc.exists) {
-        query = query.startAfter(lastDoc.data().content);
-      }
-    }
-
-    const snapshot = await query.get();
-
-    if (snapshot.empty) {
+    if (results.length === 0) {
       return res.status(404).json({
         questions: [],
         lastVisible: null,
@@ -262,23 +251,9 @@ const searchQuestions = async (req, res) => {
       });
     }
 
-    const questions = [];
-
-    snapshot.forEach((doc) => {
-      questions.push({
-        id: doc.id,
-        ...doc.data(),
-      });
-    });
-
-    const newLastVisible =
-      snapshot.docs.length > 0
-        ? snapshot.docs[snapshot.docs.length - 1].id
-        : null;
-
     res.json({
-      questions,
-      lastVisible: newLastVisible,
+      questions: results,
+      lastVisible: hasMore ? results[results.length - 1].id : null,
     });
   } catch (error) {
     console.error("Error searching questions:", error);

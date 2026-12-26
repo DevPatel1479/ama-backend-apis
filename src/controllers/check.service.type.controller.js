@@ -1,6 +1,7 @@
 // controllers/checkServiceTypeController.js
 
 const { db } = require("../config/firebase");
+const { findUserByPhone } = require("../utils/find.user");
 
 exports.checkServiceType = async (req, res) => {
   try {
@@ -15,15 +16,10 @@ exports.checkServiceType = async (req, res) => {
       });
     }
 
-    // Query login_users collection
-    const snapshot = await db
-      .collection("login_users")
-      .where("phone", "==", `91${phone}`)
-      .limit(1)
-      .get();
+    const userDoc = await findUserByPhone(db, `91${phone}`);
 
     // User not found
-    if (snapshot.empty) {
+    if (!userDoc) {
       return res.status(404).json({
         success: false,
         message: "User not found.",
@@ -31,7 +27,7 @@ exports.checkServiceType = async (req, res) => {
       });
     }
 
-    const userData = snapshot.docs[0].data();
+    const userData = userDoc.data();
     const serviceType = userData.service_type || "";
 
     return res.status(200).json({

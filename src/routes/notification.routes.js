@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+const closedApi = require("../middleware/closedApi");
 const {
   sendTopicNotification,
   getNotificationsByRole,
@@ -26,7 +27,7 @@ router.get("/get-notification/:role", getNotificationsByRole);
 router.get("/get-notification/v2/:role", getNotificationsByRoleV2);
 router.get("/history/:user_id", getUserNotificationHistory);
 
-router.post("/send-topic-notification/v2", sendTopicNotificationV2);
-router.get("/history/:user_id/v2", getUserNotificationHistoryV2);
+router.post("/send-topic-notification/v2", closedApi, sendTopicNotificationV2);
+router.get("/history/:user_id/v2", closedApi, getUserNotificationHistoryV2);
 
 module.exports = router;

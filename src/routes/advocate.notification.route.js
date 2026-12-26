@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+const closedApi = require("../middleware/closedApi");
 
 const {
   sendNotificationToAllAdvocates,
@@ -8,6 +9,6 @@ const {
 
 router.post("/send", sendNotificationToAllAdvocates);
 
-router.post("/send/v2", sendNotificationToAllAdvocatesV2);
+router.post("/send/v2", closedApi, sendNotificationToAllAdvocatesV2);
 
 module.exports = router;

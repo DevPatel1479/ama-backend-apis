@@ -29,9 +29,13 @@ Run the tests and lint before every deploy.
 | `src/controllers` | What each API does |
 | `src/services` | Login codes, comments and notifications |
 | `src/config` | Connections to the three Firebase projects |
-| `src/middleware` | Login token check |
+| `src/middleware` | Login token check, and the guard that closes unused APIs |
 | `src/utils` | Shared helpers |
 | `test` | Tests |
+
+## Closed APIs
+
+APIs the app does not use are switched off with `closedApi` in `src/routes`. They answer 410, and each call is logged as `Closed API called`. To open one again, remove `closedApi` from its line and add the API to the list in `test/closed.apis.test.js`.
 
 ## Firebase projects
 

@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+const closedApi = require("../middleware/closedApi");
 
 const { getImagesByType } = require("../controllers/image.controller");
 
@@ -11,6 +12,6 @@ const { getImagesByType } = require("../controllers/image.controller");
  * /get/services  → services
  */
 
-router.get("/get/:type", getImagesByType);
+router.get("/get/:type", closedApi, getImagesByType);
 
 module.exports = router;

@@ -7,6 +7,7 @@ const {
   isReviewDemoPhone,
   sanitizeDemoRole,
 } = require("../utils/review.demo");
+const { findUserByPhone } = require("../utils/find.user");
 
 const WEEK_ORDER = {
   1: "first_week",
@@ -82,19 +83,14 @@ function createLoginHandlers(getDb) {
       }
 
       const db = getDb();
-      const snapshot = await db
-        .collection("login_users")
-        .where("phone", "==", `91${cleanPhone}`)
-        .limit(1)
-        .get();
+      const userDoc = await findUserByPhone(db, `91${cleanPhone}`);
 
-      if (snapshot.empty) {
+      if (!userDoc) {
         return res
           .status(404)
           .json({ error: "User with this phone number not found" });
       }
 
-      const userDoc = snapshot.docs[0];
       const data = userDoc.data() || {};
 
       if (isDeletedUser(data)) {

@@ -11,7 +11,6 @@ require("dotenv").config({ path: ".env.local" });
 const registerRoutes = require("./src/routes/register.route");
 const loginRoutes = require("./src/routes/login.route");
 const otpRoutes = require("./src/routes/otp.route");
-const clearOtpRoute = require("./src/routes/clear.otp.route");
 const fileRoutes = require("./src/routes/file.routes");
 const questionRoutes = require("./src/routes/question.routes");
 const addCommentsRoutes = require("./src/routes/add.comments.route");
@@ -41,7 +40,6 @@ const accountRoutes = require("./src/routes/account.routes");
 
 app.use("/api", registerRoutes);
 app.use("/api", loginRoutes);
-app.use("/api", clearOtpRoute);
 app.use("/api", fileRoutes);
 app.use("/api/question", questionRoutes);
 app.use("/api/question/comment", addCommentsRoutes);

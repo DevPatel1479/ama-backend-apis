@@ -4,6 +4,7 @@ const {
   normalizeTenDigitPhone,
 } = require("../utils/auth.token");
 const { isReviewDemoPhone } = require("../utils/review.demo");
+const { OTP_COLLECTION } = require("../services/otp.store");
 
 const MAX_REASON_LENGTH = 1000;
 
@@ -98,6 +99,16 @@ function createDeleteAccountController({ getDb, getBucket, serverTimestamp }) {
       });
 
       await batch.commit();
+
+      // Best-effort removal of the private login-code record
+      try {
+        await db.collection(OTP_COLLECTION).doc(auth.docId).delete();
+      } catch (otpError) {
+        console.warn(
+          "Non-blocking login-code cleanup failed during account deletion:",
+          otpError?.message || otpError
+        );
+      }
 
       // Best-effort removal of stored profile photo in amalegal-app bucket
       const safePhotoName = normalizeTenDigitPhone(auth.phone);

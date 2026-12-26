@@ -80,45 +80,30 @@ exports.raiseQuery = async (req, res) => {
 
 // GET /get-queries
 // Accepts: role, phone, limit, lastSubmittedAt
-exports.getQueries = async (req, res) => {
+// v1 takes a 10-digit phone, v2 takes it with the country code.
+const createGetQueries = (toDocId) => async (req, res) => {
   try {
     const { role, phone, limit = 10, lastSubmittedAt, status } = req.query;
     const limitInt = Math.max(1, Math.min(100, parseInt(limit, 10) || 10)); // guard
 
-    let queryRef;
-
-    // Per-user userQueries subcollection
-    if (role && phone) {
-      const docId = `91${phone}`;
-      queryRef = db.collection("queries").doc(docId).collection("userQueries");
-
-      if (status) {
-        queryRef = queryRef.where("status", "==", status);
-      }
-
-      queryRef = queryRef.orderBy("submitted_at", "desc").limit(limitInt);
-
-      if (lastSubmittedAt) {
-        // startAfter on timestamp number is ok if submitted_at is number
-        queryRef = queryRef.startAfter(parseInt(lastSubmittedAt, 10));
-      }
-    } else {
-      // Global queries
-      queryRef = db.collection("allQueries");
-      if (status) {
-        queryRef = queryRef.where("status", "==", status);
-      }
-
-      queryRef = queryRef.orderBy("submitted_at", "desc").limit(limitInt);
-
-      if (lastSubmittedAt) {
-        queryRef = queryRef.startAfter(parseInt(lastSubmittedAt, 10));
-      }
+    // One user's queries, or everyone's
+    let baseQuery =
+      role && phone
+        ? db.collection("queries").doc(toDocId(phone)).collection("userQueries")
+        : db.collection("allQueries");
+    if (status) {
+      baseQuery = baseQuery.where("status", "==", status);
     }
+    baseQuery = baseQuery.orderBy("submitted_at", "desc");
 
-    const snapshot = await queryRef.get();
+    // One extra record shows whether there is another page.
+    let pageQuery = baseQuery.limit(limitInt + 1);
+    if (lastSubmittedAt) {
+      pageQuery = pageQuery.startAfter(parseInt(lastSubmittedAt, 10));
+    }
+    const { docs: found } = await pageQuery.get();
 
-    if (snapshot.empty) {
+    if (found.length === 0) {
       return res.status(200).json({
         success: true,
         message: "No queries found.",
@@ -127,24 +112,31 @@ exports.getQueries = async (req, res) => {
       });
     }
 
-    const queries = [];
-    snapshot.forEach((doc) => {
-      const data = doc.data();
-      queries.push({
-        id: doc.id,
-        path: doc.ref.path,
-        ...data,
-      });
-    });
-
-    // send last doc's submitted_at as cursor (number)
-    const lastDoc = queries[queries.length - 1];
-    const nextPageCursor = lastDoc ? lastDoc.submitted_at || null : null;
+    const docs = found.slice(0, limitInt);
+    const nextDoc = found[limitInt];
+    let nextPageCursor = null;
+    if (nextDoc) {
+      // The next page starts after this time, so every query submitted in the
+      // same second must be on this page, even if that makes it a bit longer.
+      nextPageCursor = docs[docs.length - 1].data().submitted_at;
+      if (nextDoc.data().submitted_at === nextPageCursor) {
+        const sameSecond = await baseQuery
+          .startAt(nextPageCursor)
+          .endAt(nextPageCursor)
+          .get();
+        const included = new Set(docs.map((doc) => doc.id));
+        docs.push(...sameSecond.docs.filter((doc) => !included.has(doc.id)));
+      }
+    }
 
     return res.status(200).json({
       success: true,
       message: "Queries fetched successfully.",
-      queries,
+      queries: docs.map((doc) => ({
+        id: doc.id,
+        path: doc.ref.path,
+        ...doc.data(),
+      })),
       nextPageCursor,
     });
   } catch (error) {
@@ -163,6 +155,9 @@ exports.getQueries = async (req, res) => {
     });
   }
 };
+
+exports.getQueries = createGetQueries((phone) => `91${phone}`);
+exports.getQueriesV2 = createGetQueries((phone) => `${phone}`);
 
 exports.raiseQueryV2 = async (req, res) => {
   try {
@@ -233,90 +228,6 @@ exports.raiseQueryV2 = async (req, res) => {
     });
   } catch (error) {
     console.error("Error in raiseQuery:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Internal server error.",
-    });
-  }
-};
-
-exports.getQueriesV2 = async (req, res) => {
-  try {
-    const { role, phone, limit = 10, lastSubmittedAt, status } = req.query;
-    const limitInt = Math.max(1, Math.min(100, parseInt(limit, 10) || 10)); // guard
-
-    let queryRef;
-
-    // Per-user userQueries subcollection
-    if (role && phone) {
-      const docId = `${phone}`;
-      queryRef = db.collection("queries").doc(docId).collection("userQueries");
-
-      if (status) {
-        queryRef = queryRef.where("status", "==", status);
-      }
-
-      queryRef = queryRef.orderBy("submitted_at", "desc").limit(limitInt);
-
-      if (lastSubmittedAt) {
-        // startAfter on timestamp number is ok if submitted_at is number
-        queryRef = queryRef.startAfter(parseInt(lastSubmittedAt, 10));
-      }
-    } else {
-      // Global queries
-      queryRef = db.collection("allQueries");
-      if (status) {
-        queryRef = queryRef.where("status", "==", status);
-      }
-
-      queryRef = queryRef.orderBy("submitted_at", "desc").limit(limitInt);
-
-      if (lastSubmittedAt) {
-        queryRef = queryRef.startAfter(parseInt(lastSubmittedAt, 10));
-      }
-    }
-
-    const snapshot = await queryRef.get();
-
-    if (snapshot.empty) {
-      return res.status(200).json({
-        success: true,
-        message: "No queries found.",
-        queries: [],
-        nextPageCursor: null,
-      });
-    }
-
-    const queries = [];
-    snapshot.forEach((doc) => {
-      const data = doc.data();
-      queries.push({
-        id: doc.id,
-        path: doc.ref.path,
-        ...data,
-      });
-    });
-
-    // send last doc's submitted_at as cursor (number)
-    const lastDoc = queries[queries.length - 1];
-    const nextPageCursor = lastDoc ? lastDoc.submitted_at || null : null;
-
-    return res.status(200).json({
-      success: true,
-      message: "Queries fetched successfully.",
-      queries,
-      nextPageCursor,
-    });
-  } catch (error) {
-    console.error("Error in getQueries:", error);
-    // Firestore composite index note
-    if (error && error.code && error.code === 9) {
-      return res.status(500).json({
-        success: false,
-        message:
-          "Firestore index required for this query (status + submitted_at). Create the composite index in Firebase console.",
-      });
-    }
     return res.status(500).json({
       success: false,
       message: "Internal server error.",

@@ -55,6 +55,9 @@ function createMockFirestore(initialUsers = {}) {
                 data: () => (exists ? { ...store[colName].get(docId) } : undefined),
               };
             },
+            async delete() {
+              store[colName].delete(docId);
+            },
           };
         },
       };
@@ -202,6 +205,8 @@ test("deleteAccount validates DELETE confirmation, works for all roles, scrubs l
       },
     });
 
+    db._store.login_otps = new Map([["919876543210", { otp_hash: "x" }]]);
+
     const deletedStoragePaths = [];
     const mockBucket = {
       file(name) {
@@ -273,6 +278,9 @@ test("deleteAccount validates DELETE confirmation, works for all roles, scrubs l
     assert.equal(updated.email, "");
     assert.equal(updated.name, "Deleted User");
     assert.equal(updated.deletion_reason, "Privacy preference");
+
+    // Private login-code record is removed too
+    assert.equal(db._store.login_otps.size, 0);
 
     // Victim account untouched!
     const victim = db._store.login_users.get("911111111111");

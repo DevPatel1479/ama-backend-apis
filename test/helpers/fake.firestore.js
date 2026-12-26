@@ -32,6 +32,7 @@ function createFakeFirestore(seed = {}) {
   function docRef(path, id) {
     const ref = {
       id,
+      path: `${path}/${id}`,
       get: async () => snapshotOf(ref, docsIn(path).get(id)),
       set: async (data, options = {}) => {
         const old = options.merge ? docsIn(path).get(id) : {};
@@ -41,6 +42,7 @@ function createFakeFirestore(seed = {}) {
         if (!docsIn(path).has(id)) throw new Error(`NOT_FOUND: ${path}/${id}`);
         docsIn(path).set(id, { ...docsIn(path).get(id), ...data });
       },
+      delete: async () => docsIn(path).delete(id),
       collection: (name) => query(`${path}/${id}/${name}`),
     };
     return ref;
@@ -74,17 +76,21 @@ function createFakeFirestore(seed = {}) {
         }
         return 0;
       });
-      if (state.after) {
-        const position = (id, data) => {
-          for (let i = 0; i < state.after.length; i += 1) {
-            const [field, direction] = state.orders[i];
-            const order = compare(valueOf(id, data, field), state.after[i]);
-            if (order) return direction === "desc" ? -order : order;
-          }
-          return 0;
-        };
-        rows = rows.filter(([id, data]) => position(id, data) > 0);
-      }
+      const position = (id, data, bound) => {
+        for (let i = 0; i < bound.length; i += 1) {
+          const [field, direction] = state.orders[i];
+          const order = compare(valueOf(id, data, field), bound[i]);
+          if (order) return direction === "desc" ? -order : order;
+        }
+        return 0;
+      };
+      const { after, from, to } = state;
+      rows = rows.filter(
+        ([id, data]) =>
+          (!after || position(id, data, after) > 0) &&
+          (!from || position(id, data, from) >= 0) &&
+          (!to || position(id, data, to) <= 0),
+      );
       return rows;
     };
 
@@ -104,6 +110,8 @@ function createFakeFirestore(seed = {}) {
       },
       offset: (offset) => extend({ offset }),
       select: (...fields) => extend({ fields }),
+      startAt: (...from) => extend({ from }),
+      endAt: (...to) => extend({ to }),
       startAfter: (...after) => {
         const first = after[0];
         const values =

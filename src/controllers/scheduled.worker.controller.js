@@ -1,4 +1,3 @@
-const axios = require("axios");
 const firebaseAdmin = require("firebase-admin");
 const { db } = require("../config/firebase");
 
@@ -40,18 +39,25 @@ exports.runScheduledNotifications = async (req, res) => {
       const data = doc.data();
 
       try {
-        await axios.post(
+        const response = await fetch(
           `${process.env.BASE_API_URL}/notifications/send-topic-notification`,
           {
-            scheduled_id: doc.id,
-            user_id: data.user_id,
-            topic: data.topic,
-            n_title: data.n_title,
-            n_body: data.n_body,
-            send_weekly: data.send_weekly,
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              scheduled_id: doc.id,
+              user_id: data.user_id,
+              topic: data.topic,
+              n_title: data.n_title,
+              n_body: data.n_body,
+              send_weekly: data.send_weekly,
+            }),
+            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
           },
-          { timeout: REQUEST_TIMEOUT_MS },
         );
+        if (!response.ok) {
+          throw new Error(`Request failed with status code ${response.status}`);
+        }
 
         return {
           ref: doc.ref,

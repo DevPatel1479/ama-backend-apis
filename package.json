@@ -12,14 +12,15 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "axios": "^1.13.4",
     "dotenv": "^17.2.1",
     "express": "^5.1.0",
     "firebase-admin": "^13.4.0",
     "helmet": "^8.3.1",
     "multer": "^2.0.2",
-    "node-fetch": "^3.3.2",
-    "uuid": "^11.1.0"
+    "uuid": "^11.1.1"
+  },
+  "overrides": {
+    "uuid": "$uuid"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
